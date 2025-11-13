@@ -118,17 +118,22 @@ function archive-open-kmods() {
   sudo dnf -y --setopt=*.module_hotfixes=true install "kmod-nvidia-open-dkms-${NVIDIA_DRIVER_FULL_VERSION}"
   dkms status
   ls -la /var/lib/dkms/
-  # The open kernel module name changed from nvidia-open to nvidia in 570.148.08
-  # Remove and re-add dkms module with the correct name. This maintains the current install and archive behavior
   local NVIDIA_OPEN_VERSION
-  NVIDIA_OPEN_VERSION=$(kmod-util module-version nvidia)
-
-  # The DKMS package name differs between the RPM and the dkms.conf in the OSS kmod sources
-  # TODO: can be removed if this is merged: https://github.com/NVIDIA/open-gpu-kernel-modules/pull/567
-  sudo dkms remove "nvidia/$NVIDIA_OPEN_VERSION" --all
-  sudo sed -i 's/PACKAGE_NAME="nvidia"/PACKAGE_NAME="nvidia-open"/' /usr/src/nvidia-$NVIDIA_OPEN_VERSION/dkms.conf
-  sudo mv /usr/src/nvidia-$NVIDIA_OPEN_VERSION /usr/src/nvidia-open-$NVIDIA_OPEN_VERSION
-  sudo dkms add -m nvidia-open -v $NVIDIA_OPEN_VERSION
+  if [[ -d /var/lib/dkms/nvidia-open ]]; then
+    NVIDIA_OPEN_VERSION=$(kmod-util module-version nvidia-open)
+    echo "Detected nvidia-open DKMS module (${NVIDIA_OPEN_VERSION}); skipping legacy rename"
+  else
+    NVIDIA_OPEN_VERSION=$(kmod-util module-version nvidia)
+    echo "Detected legacy nvidia DKMS module (${NVIDIA_OPEN_VERSION}); rewriting to nvidia-open"
+    # The open kernel module name changed from nvidia-open to nvidia in 570.148.08
+    # Remove and re-add dkms module with the correct name. This maintains the current install and archive behavior
+    # The DKMS package name differs between the RPM and the dkms.conf in the OSS kmod sources
+    # TODO: can be removed if this is merged: https://github.com/NVIDIA/open-gpu-kernel-modules/pull/567
+    sudo dkms remove "nvidia/$NVIDIA_OPEN_VERSION" --all
+    sudo sed -i 's/PACKAGE_NAME="nvidia"/PACKAGE_NAME="nvidia-open"/' /usr/src/nvidia-$NVIDIA_OPEN_VERSION/dkms.conf
+    sudo mv /usr/src/nvidia-$NVIDIA_OPEN_VERSION /usr/src/nvidia-open-$NVIDIA_OPEN_VERSION
+    sudo dkms add -m nvidia-open -v $NVIDIA_OPEN_VERSION
+  fi
   sudo dkms build -m nvidia-open -v $NVIDIA_OPEN_VERSION
   sudo dkms install -m nvidia-open -v $NVIDIA_OPEN_VERSION
 
